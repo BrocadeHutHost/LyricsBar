@@ -330,6 +330,16 @@ static void HideMainToTray()
     }
 }
 
+static void AdjustLyricOffset(int delta)
+{
+    g.lyricOffsetMs = std::max(-5000, std::min(5000, g.lyricOffsetMs + delta));
+    WritePrivateProfileStringW(L"Player", L"LyricOffset",
+        std::to_wstring(g.lyricOffsetMs).c_str(), IniPath().c_str());
+    if (g.hwndMain) InvalidateRect(g.hwndMain, nullptr, FALSE);
+    if (g.hwndBar) InvalidateRect(g.hwndBar, nullptr, FALSE);
+    LogLine((L"Lyric offset: " + std::to_wstring(g.lyricOffsetMs) + L" ms").c_str());
+}
+
 static void ShowTrayMenu(HWND owner)
 {
     POINT pt; GetCursorPos(&pt);
@@ -341,6 +351,10 @@ static void ShowTrayMenu(HWND owner)
     AppendMenuW(m, MF_STRING, 3, g.paused ? L"继续播放" : L"暂停");
     AppendMenuW(m, MF_STRING, 4, L"上一首");
     AppendMenuW(m, MF_STRING, 5, L"下一首");
+    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(m, MF_STRING, 8, L"歌词提前 100ms");
+    AppendMenuW(m, MF_STRING, 9, L"歌词延后 100ms");
+    AppendMenuW(m, MF_STRING, 10, L"歌词偏移归零");
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(m, MF_STRING, 6, L"退出");
     SetForegroundWindow(owner);
@@ -354,6 +368,9 @@ static void ShowTrayMenu(HWND owner)
     else if (cmd == 3) App_TogglePlay();
     else if (cmd == 4) Audio_PlayIndex(g.track - 1);
     else if (cmd == 5) App_RequestAdvance(true);
+    else if (cmd == 8) AdjustLyricOffset(-100);
+    else if (cmd == 9) AdjustLyricOffset(100);
+    else if (cmd == 10) AdjustLyricOffset(-g.lyricOffsetMs);
     else if (cmd == 6) UI_Quit();
 }
 
@@ -728,6 +745,11 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     case WM_KEYDOWN:
     {
         if (wp == VK_ESCAPE) { HideMainToTray(); return 0; }
+        if ((wp == VK_LEFT || wp == VK_RIGHT) && (GetKeyState(VK_SHIFT) & 0x8000))
+        {
+            AdjustLyricOffset(wp == VK_RIGHT ? 100 : -100);
+            return 0;
+        }
         if (wp == VK_UP) { Audio_SetVolume(g.volume + 5); UI_Refresh(); return 0; }
         if (wp == VK_DOWN) { Audio_SetVolume(g.volume - 5); UI_Refresh(); return 0; }
         if (wp == VK_SPACE) { App_TogglePlay(); return 0; }
@@ -841,7 +863,7 @@ void UI_Refresh()
 
 void UI_RunMessageLoop()
 {
-    SetTimer(g.hwndMain, 1, 180, nullptr);
+    SetTimer(g.hwndMain, 1, 80, nullptr);
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0))
     {

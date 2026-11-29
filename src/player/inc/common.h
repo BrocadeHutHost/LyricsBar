@@ -76,7 +76,9 @@ struct AppState
     HANDLE audioThread = nullptr;
     CRITICAL_SECTION audioCs = {};
     volatile bool threadStop = false, eos = false, eosNotified = false;
-    ULONGLONG seekBytes = 0, bytesPerSec = 1;
+    ULONGLONG seekBytes = 0, bytesPerSec = 1, posBase = 0;
+    int lyricOffsetMs = 0;
+    bool lyricGaveUp = false;
 
     std::vector<LyricLine> lyrics;
     CRITICAL_SECTION lyricCs = {};

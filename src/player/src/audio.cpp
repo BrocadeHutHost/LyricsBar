@@ -158,11 +158,12 @@ bool Audio_Open(const std::wstring& file)
     g.wfx.nAvgBytesPerSec = sampleRate * g.wfx.nBlockAlign;
     g.bytesPerSec = g.wfx.nAvgBytesPerSec;
     g.seekBytes = 0;
+    g.posBase = 0;
 
     if (waveOutOpen(&g.waveOut, WAVE_MAPPER, &g.wfx, (DWORD_PTR)g.hwndMain, 0, CALLBACK_WINDOW) != MMSYSERR_NOERROR)
     { Audio_Stop(); return false; }
 
-    DWORD bufBytes = (sampleRate / 5) * g.wfx.nBlockAlign;
+    DWORD bufBytes = (sampleRate / 12) * g.wfx.nBlockAlign;
     g.headers.resize(6);
     for (auto& h : g.headers)
     {
@@ -208,6 +209,9 @@ void Audio_Seek(ULONGLONG ms)
     waveOutReset(g.waveOut);
     for (auto& h : g.headers) h.dwFlags |= WHDR_DONE;
     g.seekBytes = ms * g.bytesPerSec / 1000;
+    g.posBase = 0;
+    MMTIME mmr; mmr.wType = TIME_BYTES;
+    if (waveOutGetPosition(g.waveOut, &mmr, sizeof(mmr)) == MMSYSERR_NOERROR) g.posBase = mmr.u.cb;
     g.posMs = ms;
     g.eos = false; g.eosNotified = false;
 }
@@ -228,7 +232,10 @@ ULONGLONG Audio_GetPosition()
     {
         MMTIME mm; mm.wType = TIME_BYTES;
         if (waveOutGetPosition(g.waveOut, &mm, sizeof(mm)) == MMSYSERR_NOERROR)
-            g.posMs = (g.seekBytes + mm.u.cb) * 1000 / std::max((ULONGLONG)1, g.bytesPerSec);
+        {
+            ULONGLONG played = mm.u.cb >= g.posBase ? mm.u.cb - g.posBase : 0;
+            g.posMs = (g.seekBytes + played) * 1000 / std::max((ULONGLONG)1, g.bytesPerSec);
+        }
     }
     return g.posMs;
 }

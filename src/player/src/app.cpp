@@ -32,6 +32,13 @@ void App_RequestAdvance(bool manual)
 
 void App_RefreshUI()
 {
+    static int idleTick = 0;
+    if (!IsWindowVisible(g.hwndMain) && !IsWindowVisible(g.hwndBar))
+    {
+        if (++idleTick % 6) return;
+    }
+    else idleTick = 0;
+
     Audio_GetPosition();
     if (g.playing && !g.paused) g.discAngle += 0.06;
 
@@ -140,6 +147,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR cmd, int)
     UI_Init(hInst);
     UI_CreateWindows();
     Playlist_Init();
+    g.lyricOffsetMs = GetPrivateProfileIntW(L"Player", L"LyricOffset", 0, IniPath().c_str());
 
     std::wstring arg = cmd ? cmd : L"";
     if (arg.size() >= 2 && arg.front() == L'"' && arg.back() == L'"') arg = arg.substr(1, arg.size() - 2);
